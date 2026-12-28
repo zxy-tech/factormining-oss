@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+frontend/alphalens/dist/
+.env
+*.db
+*.parquet

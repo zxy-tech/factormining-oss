@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlphaLens Modified · 多因子研究控制台</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="layout">
+    <header class="topbar">
+      <div class="brand">
+        <span class="badge">α</span>
+        <div>
+          <h1>AlphaLens Modified 因子分析台</h1>
+          <p id="meta-subtitle">数据源加载中…</p>
+        </div>
+      </div>
+      <div class="meta-pills">
+        <span id="pill-engine" class="pill">engine: —</span>
+        <span id="pill-shape" class="pill">panel: —</span>
+      </div>
+    </header>
+
+    <section class="panel controls">
+      <div class="expr-row">
+        <input id="expr-input" type="text" value="rank(ts_mean(close, 5))" placeholder="输入逻辑因子表达式，如 rank(ts_mean(close, 5))" />
+        <button id="btn-run" class="btn-primary">▶ 运行 AlphaLens 分析</button>
+      </div>
+      <div class="params-row">
+        <label>持有期 (Periods) <input id="periods-input" type="text" value="1,5,10,20" /></label>
+        <label>分组数 (Quantiles) <input id="quantiles-input" type="number" min="2" max="10" value="5" /></label>
+        <label>延迟 (Delay) <input id="delay-input" type="number" min="0" max="5" value="1" /></label>
+        <div id="preset-bar" class="presets"></div>
+      </div>
+      <div id="error-box" class="error-box hidden"></div>
+    </section>
+
+    <section class="kpis" id="kpi-cards"></section>
+
+    <section class="grid-2">
+      <div class="panel">
+        <h2>多周期 RankIC / ICIR 统计</h2>
+        <table class="data-table">
+          <thead>
+            <tr><th>持有期</th><th>Mean IC</th><th>IC Std</th><th>ICIR</th><th>胜率</th><th>样本数</th></tr>
+          </thead>
+          <tbody id="ic-table-body"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>分组平均收益（bps · 主周期 <span id="q-horizon">5D</span>）</h2>
+        <div id="quantile-chart" class="chart-box"></div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="panel">
+        <h2>RankIC 时间序列（<span id="ic-horizon">5D</span>）</h2>
+        <div id="ic-chart" class="chart-box"></div>
+      </div>
+      <div class="panel">
+        <h2>多空组合累计收益曲线（Top - Bottom Quantile）</h2>
+        <div id="ls-chart" class="chart-box"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
