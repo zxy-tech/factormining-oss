@@ -492,6 +492,30 @@
   \end{block}
 \end{frame}
 
+\begin{frame}{核心发现四：LightGBM + Alpha101 边际贡献检验（冻结 2024 OOS）}
+  \begin{center}
+    \includegraphics[width=0.88\textwidth,height=0.43\textheight,keepaspectratio]{fig12_lgbm_alpha101_margin.pdf}
+  \end{center}
+  \vspace{-0.5em}
+  \begin{table}\centering\scriptsize
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrrrrr}
+      \toprule
+      \textbf{模型（冻结 2024 OOS，5日重叠，10bp）} & \textbf{特征数} & \textbf{FB IC (t)} & \textbf{FB 净年化} & \textbf{FB 净Sh} & \textbf{Ind+Size 净Sh} & \textbf{FB MDD} & \textbf{FB BE} \\
+      \midrule
+      LGBM (Alpha101 基线) & 35 & .0422 (7.05) & 9.22\% & 2.86 & 3.04 & -1.87\% & 24.5 bp \\
+      LGBM (OpenCode Agent Only) & 17 & .0321 (6.08) & 8.51\% & 2.33 & 2.62 & -2.51\% & 26.6 bp \\
+      \rowcolor{Forest!10}
+      \textbf{LGBM (Alpha101 + Agent 混合)} & \textbf{52} & \textbf{.0437 (7.39)} & \textbf{11.09\%} & \textbf{3.24} & \textbf{3.13} & -2.04\% & \textbf{29.6 bp} \\
+      \rowcolor{Navy!8}
+      \textbf{$\Delta$ 边际增益（相对 Alpha101）} & \textbf{+17} & \textbf{+.0016} & \textbf{+1.87\%} & \textbf{+0.38} & \textbf{+0.09} & -0.17\% & \textbf{+5.1 bp} \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+  \vspace{-0.35em}
+  {\scriptsize\color{Navy}\textbf{增量实锤}：仅占特征数 32.7\%（17/52）的 Agent 因子贡献了 \textbf{40.5\% 的 LightGBM 总 Gain}，混合模型 Top 5 特征中 \textbf{4 个来自 Agent}（\texttt{r062}、\texttt{r087}、\texttt{r7}、\texttt{r072}），将 Full-Barra 净 Sharpe 进一步推升 \textbf{+0.38 至 3.24}！}
+\end{frame}
+
 % ==============================================================================
 % SECTION 5: CORE INSIGHTS, DEPLOYMENT & REFERENCES
 % ==============================================================================
@@ -511,8 +535,8 @@
     核心在于广义奖励函数（环内投影 + 相关性门控）、动态正交数据库维护与代码/特征协同进化。
   \end{alertblock}
   \vspace{0.15em}
-  \begin{exampleblock}{3. R60 天花板与双引擎落地：强模型 $\times$ 强 Memory $\times$ 多源 Data}
-    \footnotesize \textbf{双引擎配置}：指增场景（行业+市值中性）主配 \texttt{Top3+R4}（净 Sh \textbf{2.19}）；严格全中性对冲主配 \textbf{100 轮正交纯 Alpha 池}（全样本 \textbf{1.36} / 2024 OOS \textbf{1.61} / R81 单因子 \textbf{1.77}）。\textbf{突破 R60 饱和点}的关键是扩展 \texttt{Data}：接入\textbf{分钟级高频订单流、基本面、分析师预期与另类数据}。
+  \begin{exampleblock}{3. R60 天花板与双引擎落地：强模型 $\times$ 强 Memory $\times$ 非线性合成 $\times$ 多源 Data}
+    \footnotesize \textbf{实盘路径}：指增主配 \texttt{Top3+R4}（净 Sh \textbf{2.19}）；全中性线性池达 \textbf{1.36}（24 OOS \textbf{1.61}），接入 \textbf{LightGBM + Alpha101} 后 2024 OOS Full-Barra 净 Sh 跃升至 \textbf{3.24}（相对纯 Alpha101 净增 \textbf{+0.38}、占 \textbf{40.5\%} Gain）。\textbf{突破 R60 饱和点}的关键是扩展 \texttt{Data}（高频订单流、基本面、分析师与另类数据）。
   \end{exampleblock}
 \end{frame}
 
