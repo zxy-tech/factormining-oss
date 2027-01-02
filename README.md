@@ -45,7 +45,7 @@ flowchart LR
   1. **广义奖励函数**：综合跨样本稳定性 $\min(\text{Train}, \text{Val})$、扣费净 Sharpe、增量残差 IC、Barra 风格暴露惩罚与纯 Alpha 池相关性门控；
   2. **演化数据库维护**：持续执行因子库增添/删减、拥挤信号退化淘汰与高效字段算子探索；
   3. **回测驱动协同进化**：归因教训不仅更新因子表达式，还推动特征代码（如新增 `vwap_dev`、`turn`、`ind_rank`）、Critic 诊断与研究 Skill 升级。
-- **Backtest（严格防泄露引擎）**：基于 `AlphaLensModifyAdapter` 与 `LocalBacktestAdapter` 数值一致性校验（`rtol=8e-4`），支持边界 purge、0–30 bp 成本压力测试与每日 $\sqrt{\text{float\_cap}}$ 加权 Barra WLS 归因。
+- **Backtest（严格防泄露引擎）**：基于 `AlphaLensModifyAdapter` 与 `LocalBacktestAdapter` 数值一致性校验（`rtol=8e-4`），支持边界 purge、0–30 bp 成本压力测试与每日 $\sqrt{\text{流通市值}}$（`float_cap`）加权 Barra WLS 归因。
 
 ---
 
@@ -63,7 +63,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Round 1 基准** | `staged_hist`（3,806 股，2017–2026） | Train 18–21 / Val 22–23 / Test 24–26（边界 6 日 purge） | `t` 日收盘算信号、`t+1` 收盘建仓、`C[t+2]/C[t+1]-1`，五分位等权多空，单边 10 bp |
 | **Rounds 2–11（朴素 Agent）** | 发现集：1/3 确定性哈希（1,290 股）；冻结 OOS：全市场 3,710 股 | 全部 10 轮生成与选优仅看 2018–2023，锁定 `selection_lock.json` 后评估 2024–2026 | 60/60 候选表达式 100% 通过 `Template IR` + `LocalBacktestAdapter` 数值对齐校验 |
-| **Stage 2（Barra 归因）** | `multifactor-data`（5,316 股，2021–2024） | 全样本 2021–2024（887 日）+ 冻结 2024 OOS（239 日） | 剔除 ST/停牌/零量；6 大 Barra 风格 + 31 申万一级行业；每日 $\sqrt{\text{float\_cap}}$ 加权截面 WLS（中位数 $R^2 = 30.4\%$） |
+| **Stage 2（Barra 归因）** | `multifactor-data`（5,316 股，2021–2024） | 全样本 2021–2024（887 日）+ 冻结 2024 OOS（239 日） | 剔除 ST/停牌/零量；6 大 Barra 风格 + 31 申万一级行业；每日 $\sqrt{\text{流通市值}}$（`float_cap`）加权截面 WLS（中位数 $R^2 = 30.4\%$） |
 | **Stage 2.5（Barra-Aware Agent）** | `multifactor-data`（5,316 股，剔除 ST/停牌） | Train 21–22（401 日）/ Val 23（237 日）选优锁定 → **冻结 2024 OOS（239 日）** | 奖励直指 **Full-Barra 中性化后 5 日重叠 10 bp 净 Sharpe** + 纯 Alpha 池相关性门控；开放 `vwap_dev`、`turn`、影线与行业内排名 `ind_rank(x)` |
 
 ### 2. Barra 风险模型与两代广义奖励函数定义
@@ -71,13 +71,17 @@ flowchart LR
 * **Barra CNE5/CNE6 风险模型**：包含 6 大量价风格（`Size`、`NLSize`、`Beta`、`Momentum`、`ResVol`、`Liquidity`，3×MAD 去极值标准化）与 31 个申万一级行业哑变量。
 * **阶段一广义奖励函数（Rounds 2–11，仅在 Train/Val 上计算）**：
 
-$$\text{Score}_{\text{R2–R11}} = 100 \cdot \min(\text{IC}_{\text{tr}}, \text{IC}_{\text{va}}) + 0.5 \cdot \min(\text{NetSh}_{\text{tr}}, \text{NetSh}_{\text{va}}) + 40 \cdot \min(\text{IncIC}_{\text{tr}}, \text{IncIC}_{\text{va}})$$
+$$
+\text{Score}_{\text{R2-R11}} = 100 \cdot \min(\text{IC}_{\text{tr}}, \text{IC}_{\text{va}}) + 0.5 \cdot \min(\text{NetSh}_{\text{tr}}, \text{NetSh}_{\text{va}}) + 40 \cdot \min(\text{IncIC}_{\text{tr}}, \text{IncIC}_{\text{va}})
+$$
 
   > 其中 $\min(\text{Train}, \text{Val})$ 抑制过拟合，$\text{NetSh}$ 为扣 10 bp 成本后净夏普（压制高换手陷阱），$\text{IncIC}$ 为截面 OLS 剔除 `LowVol20`、`Rev20`、`DollarVol20` 后的增量残差 RankIC。
 
 * **阶段 2.5 升级版 Barra-Aware 奖励函数（消除低波风格 Reward Hacking）**：
 
-$$\text{Score}_{\text{Barra}} = 100 \min(\text{IC}_{\text{tr}}^{\text{FB}}, \text{IC}_{\text{va}}^{\text{FB}}) + 1.5 \min(\text{NetSh}_{\text{tr}}^{\text{FB}}, \text{NetSh}_{\text{va}}^{\text{FB}}) - 1.5\max(0, \rho_{\text{pool}} - 0.55) - 0.5\max(0, |\text{Exp}_{\text{RV}}| - 0.5)$$
+$$
+\text{Score}_{\text{Barra}} = 100 \min(\text{IC}_{\text{tr}}^{\text{FB}}, \text{IC}_{\text{va}}^{\text{FB}}) + 1.5 \min(\text{NetSh}_{\text{tr}}^{\text{FB}}, \text{NetSh}_{\text{va}}^{\text{FB}}) - 1.5\max(0, \rho_{\text{pool}} - 0.55) - 0.5\max(0, |\text{Exp}_{\text{RV}}| - 0.5)
+$$
 
   > 先对候选因子做全 Barra 中性化（$\text{FB}$），叠加纯 Alpha 池最大相关性门控 $\rho_{\text{pool}}$ 与 `ResVol` 暴露惩罚 $\text{Exp}_{\text{RV}}$。
 
