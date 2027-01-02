@@ -78,10 +78,12 @@
   {../../docs/images/}
 }
 
+\hypersetup{colorlinks=true, urlcolor=SlateBlue, linkcolor=Navy, citecolor=Navy}
+
 \title[100 轮 Barra-Aware LLM 因子挖掘 Scaling Law]{基于 OpenCode LLM 闭环与 Barra 环内中性化的\\100 轮 A 股纯 Alpha 挖掘与 Scaling Law 实证}
 \subtitle{FactorMining OSS 架构设计 $\cdot$ 算子数学定义 $\cdot$ 495 个去重因子的样本外规模效应研究}
-\author{FactorMining OSS Research Project}
-\institute{zxy-tech/factormining-oss \quad $\cdot$ \quad OpenCode API (\texttt{deepseek-v4.1-flash}) \quad $\cdot$ \quad Barra CNE5/CNE6}
+\author{张孝严}
+\institute{\href{https://github.com/zxy-tech/factormining-oss}{\texttt{https://github.com/zxy-tech/factormining-oss}} \quad $\cdot$ \quad OpenCode API (\texttt{deepseek-v4.1-flash}) \quad $\cdot$ \quad Barra CNE5/CNE6}
 \date{2027年1月2日}
 
 \begin{document}
@@ -546,7 +548,7 @@
       \begin{block}{开源工程与回测框架}
         \footnotesize
         \begin{itemize}
-          \item \textbf{FactorMining OSS} (\texttt{zxy-tech/factormining-oss}): Template IR 解析引擎、\texttt{LocalBacktestAdapter}、插件契约与 100 轮 Barra-Aware 研究流水线；
+          \item \textbf{FactorMining OSS} (\href{https://github.com/zxy-tech/factormining-oss}{\texttt{github.com/zxy-tech/factormining-oss}}): Template IR 解析引擎、\texttt{LocalBacktestAdapter}、插件契约与 100 轮 Barra-Aware 研究流水线；
           \item \textbf{Modified AlphaLens} (\texttt{AlphaLensModifyAdapter}): 基于 Quantopian AlphaLens 开源框架改造，支持多周期 IC、五分位单调性与独立零 CDN 控制台；
           \item \textbf{OpenCode Inference API}: 统一 OpenAI-compatible 推理接口（本实证采用 \texttt{deepseek-v4.1-flash}）。
         \end{itemize}
@@ -574,8 +576,8 @@
     {\large\color{SlateBlue} 欢迎交流与指正 \quad $\cdot$ \quad Q \& A}\\[1.8em]
     \rule{0.58\textwidth}{0.6pt}\\[0.8em]
     {\footnotesize\color{DarkText}
-      \textbf{Data $\cdot$ Memory $\cdot$ Backtest} \quad | \quad \texttt{zxy-tech/factormining-oss}\\[4pt]
-      100 轮（495 有效因子）全量记录、Scaling Law 图表、Barra 归因表与开源脚本均已归档可复现
+      \textbf{张孝严} \quad | \quad \textbf{Data $\cdot$ Memory $\cdot$ Backtest} \quad | \quad \href{https://github.com/zxy-tech/factormining-oss}{\texttt{https://github.com/zxy-tech/factormining-oss}}\\[4pt]
+      100 轮（495 有效因子）全量记录、Scaling Law 图表、LightGBM 边际对比与开源脚本均已归档可复现
     }
   \end{center}
   \vfill
