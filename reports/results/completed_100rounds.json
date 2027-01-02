@@ -1,0 +1,10 @@
+{
+  "rounds_requested": 100,
+  "opencode_model": "deepseek-v4.1-flash",
+  "opencode_calls": 100,
+  "opencode_prompt_tokens": 157578,
+  "opencode_completion_tokens": 33218,
+  "total_attempted": 496,
+  "total_valid": 495,
+  "elapsed_seconds": 1134.7
+}
