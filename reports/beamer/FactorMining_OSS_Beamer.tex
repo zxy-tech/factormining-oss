@@ -324,7 +324,10 @@
           \item \textbf{(1) 事后归因 $\to$ 环内前置投影算子}：预计算每日投影矩阵 $P_t = (X_t^\top X_t + \lambda I)^{-1}X_t^\top$，\textbf{每个候选在打分前强制剥离 6 风格 + 31 行业}，彻底堵死低波/低换手刷分漏洞；
           \item \textbf{(2) 朴素 IC 奖励 $\to$ Barra-Aware 双门控奖励}：
             \[
-              \text{Score}_{\text{Barra}} = 100\min(\text{IC}^{\text{FB}}) + 1.5\min(\text{NetSh}^{\text{FB}}) - 1.5(\rho_{\text{pool}}-0.55)_+ - 0.5(|\text{Exp}_{\text{RV}}|-0.5)_+
+              \begin{aligned}
+              \text{Score}_{\text{Barra}} &= 100\min(\text{IC}^{\text{FB}}) + 1.5\min(\text{NetSh}^{\text{FB}}) \\
+              &\quad - 1.5(\rho_{\text{pool}}-0.55)_+ - 0.5(|\text{Exp}_{\text{RV}}|-0.5)_+
+              \end{aligned}
             \]
             每轮向 Critic 反馈 \texttt{ResVol} 暴露与正交池最大相关 $\rho_{\text{pool}}$；
           \item \textbf{(3) 波动率空间 $\to$ 微观结构正交空间}：定向扩展 \texttt{vwap\_dev}、\texttt{turn}、影线与行业内排名 \texttt{ind\_rank(x)}，为 100 轮纯 Alpha 规模化探索提供正交武器。
@@ -409,40 +412,41 @@
 
 \begin{frame}{核心发现一：真实 OOS Scaling Law 与 R60 信息天花板}
   \begin{center}
-    \includegraphics[width=0.90\textwidth,height=0.47\textheight,keepaspectratio]{fig10_scaling_100rounds_600factors.pdf}
+    \includegraphics[width=0.86\textwidth,height=0.43\textheight,keepaspectratio]{fig10_scaling_100rounds_600factors.pdf}
   \end{center}
-  \vspace{-0.4em}
+  \vspace{-0.5em}
   \begin{table}\centering\scriptsize
+    \setlength{\tabcolsep}{3.5pt}
     \begin{tabular}{lrrrrrrrrr}
       \toprule
-      \textbf{检查点} & \textbf{累计有效因子} & \textbf{正交池 ($\rho<0.6$)} & \textbf{Train 21--22} & \textbf{Val 2023} & \textbf{冻结 2024 OOS} & \textbf{2024 IC} & \textbf{全样本 21--24} & \textbf{MDD} & \textbf{盈亏平衡} \\
+      \textbf{检查点} & \textbf{有效因子} & \textbf{正交池} & \textbf{Tr 21--22} & \textbf{Val 23} & \textbf{24 OOS} & \textbf{24 IC} & \textbf{21--24} & \textbf{MDD} & \textbf{BE(bp)} \\
       \midrule
-      R000 (R4+R7) & 0 & 2 & 0.47 & -0.17 & 1.32 & .0249 & 0.60 & -3.94\% & 15.1 bp \\
-      R010 & 60 & 2 & 0.47 & -0.17 & 1.32 & .0249 & 0.60 & -3.94\% & 15.1 bp \\
-      R020 & 119 & 3 & 0.96 & 0.63 & 1.39 & .0246 & 1.02 & -3.56\% & 17.3 bp \\
-      R040 & 217 & 4 & 0.94 & \textbf{1.55} & 1.51 & .0276 & 1.24 & \textbf{-3.28\%} & 18.2 bp \\
+      R000 (R4+R7) & 0 & 2 & 0.47 & -0.17 & 1.32 & .0249 & 0.60 & -3.94\% & 15.1 \\
+      R010 & 60 & 2 & 0.47 & -0.17 & 1.32 & .0249 & 0.60 & -3.94\% & 15.1 \\
+      R020 & 119 & 3 & 0.96 & 0.63 & 1.39 & .0246 & 1.02 & -3.56\% & 17.3 \\
+      R040 & 217 & 4 & 0.94 & \textbf{1.55} & 1.51 & .0276 & 1.24 & \textbf{-3.28\%} & 18.2 \\
       \rowcolor{Forest!10}
-      \textbf{R060 $\to$ R100} & \textbf{307 $\to$ 495} & \textbf{5（饱和）} & \textbf{1.16} & 1.42 & \textbf{1.61} & \textbf{.0300} & \textbf{1.36} & -3.52\% & \textbf{19.3 bp} \\
+      \textbf{R060 $\to$ R100} & \textbf{307 $\to$ 495} & \textbf{5(饱和)} & \textbf{1.16} & 1.42 & \textbf{1.61} & \textbf{.0300} & \textbf{1.36} & -3.52\% & \textbf{19.3} \\
       \bottomrule
     \end{tabular}
   \end{table}
-  \vspace{-0.3em}
+  \vspace{-0.4em}
   {\scriptsize\color{Navy}\textbf{重磅发现}：R0$\to$R60（约 300 因子）在\textbf{冻结 2024 OOS} 上单调提升（净 Sh \textbf{1.32 $\to$ 1.61}，全样本 \textbf{0.60 $\to$ 1.36}），零过拟合崩塌；R60 后正交池在 \textbf{5 个独立维度处饱和}，实证揭示纯日频量价的信息天花板！}
 \end{frame}
 
 \begin{frame}{核心发现二：10 大研究主题产出效率与边际递减规律（495 因子）}
   \begin{center}
-    \includegraphics[width=0.92\textwidth,height=0.52\textheight,keepaspectratio]{fig11_100rounds_theme_and_dist.pdf}
+    \includegraphics[width=0.86\textwidth,height=0.43\textheight,keepaspectratio]{fig11_100rounds_theme_and_dist.pdf}
   \end{center}
-  \vspace{-0.4em}
+  \vspace{-0.5em}
   \begin{columns}[T]
     \begin{column}{0.49\textwidth}
-      \begin{exampleblock}{三大高产纯 Alpha 矿脉（90\%分位 $\min(\text{Tr},\text{Va}) > 0.6$）}
+      \begin{exampleblock}{高产纯 Alpha 矿脉（90\%分位 $\min(\text{Tr},\text{Va}) > 0.6$）}
         \scriptsize
         \begin{itemize}
           \item \textbf{\#1 VWAP Deviation}：命中率 \textbf{31.4\%}，90\%分位净 Sh \textbf{+1.27}，单因子最高 \textbf{1.58}；
-          \item \textbf{\#2 Return Skew} & \textbf{\#3 Nonlinear Interactions}：90\%分位达 \textbf{+1.03 / +0.69}；
-          \item \textbf{\#4 Industry Rank} & \textbf{\#5 Gap/Turnover Shock}：命中率均达 \textbf{18\%--27\%}。
+          \item \textbf{\#2 Return Skew} \& \textbf{\#3 Nonlinear Interactions}：90\%分位达 \textbf{+1.03 / +0.69}；
+          \item \textbf{\#4 Industry Rank} \& \textbf{\#5 Gap/Turnover Shock}：命中率均达 \textbf{18\%--27\%}。
         \end{itemize}
       \end{exampleblock}
     \end{column}
@@ -451,7 +455,7 @@
         \scriptsize
         \begin{itemize}
           \item \textbf{PV Correlation（量价相关性）}：45 个候选中命中率仅 \textbf{2.2\%}，90\%分位 \textbf{-1.10}（几乎被 ResVol/Liquidity 吸收殆尽）；
-          \item \textbf{Horizon Term（纯期限差）}：命中率仅 \textbf{6.1\%}，90\%分位 \textbf{-0.27}。
+          \item \textbf{Horizon Term（纯期限差）}：命中率仅 \textbf{6.1\%}，90\%分位 \textbf{-0.27}；
           \item \textbf{Memory 价值}：后续迭代可直接对死胡同主题降权，将算力集中至高产矿脉！
         \end{itemize}
       \end{alertblock}
