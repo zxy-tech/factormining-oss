@@ -1,0 +1,569 @@
+{
+  "opencode_model": "deepseek-v4.1-flash",
+  "opencode_calls": 10,
+  "opencode_prompt_tokens": 24399,
+  "opencode_completion_tokens": 6636,
+  "round_winners": [
+    "r2_multi_horizon_low_vol",
+    "r3_range_contraction_ratio_20_60",
+    "r4_upside_downside_semivar_gap_20",
+    "r5_volume_weighted_reversal_20",
+    "r6_signed_dollar_flow_20",
+    "r7_intraday_reversal_volume_weighted_20",
+    "r8_rank_product_lowvol_intraday_rev",
+    "r9_smooth_lowvol_intraday_rev_40",
+    "r10_rankprod_lowvol_intraday_rev_30",
+    "r11_lowvol_dual_rev_rankprod_35"
+  ],
+  "best_overall_pre2024": "hold5_blend_top3_overall",
+  "finalists": [
+    "baseline_lv20",
+    "baseline_rev20",
+    "r2_multi_horizon_low_vol",
+    "r3_range_contraction_ratio_20_60",
+    "r4_upside_downside_semivar_gap_20",
+    "r5_volume_weighted_reversal_20",
+    "r6_signed_dollar_flow_20",
+    "r7_intraday_reversal_volume_weighted_20",
+    "r8_rank_product_lowvol_intraday_rev",
+    "r9_smooth_lowvol_intraday_rev_40",
+    "r10_rankprod_lowvol_intraday_rev_30",
+    "r11_lowvol_dual_rev_rankprod_35",
+    "r11_lowvol_intraday_rev_rankprod_25",
+    "r11_lowvol_intraday_rev_gap_rankprod_35",
+    "r11_lowvol_intraday_rev_rankprod_50",
+    "blend_top3_overall",
+    "blend_top5_overall",
+    "blend_top3_incremental",
+    "blend_hybrid_core_inc",
+    "hold5_r10_rankprod_lowvol_intraday_rev_30",
+    "hold10_r10_rankprod_lowvol_intraday_rev_30",
+    "hold5_r11_lowvol_dual_rev_rankprod_35",
+    "hold10_r11_lowvol_dual_rev_rankprod_35",
+    "hold5_blend_top3_overall",
+    "hold10_blend_top3_overall"
+  ],
+  "definitions": {
+    "r11_lowvol_intraday_rev_rankprod_25": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(-(ts_sum(intraday * volume, 25) / (ts_sum(volume, 25) + 0.0001)))",
+      "round": 11,
+      "hypothesis": "Slightly faster 25-day smoothing of intraday reversal retains incremental IC while improving responsiveness versus 30–40 day windows."
+    },
+    "r8_rank_lowvol_plus_intraday_rev": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) + rank(-(ts_sum(intraday * volume, 20) / (ts_sum(volume, 20) + 0.0001)))",
+      "round": 8,
+      "hypothesis": "Rank-summing low volatility and volume-weighted intraday reversal exploits orthogonal volatility and intraday overreaction signals."
+    },
+    "baseline_lv20": {
+      "kind": "expr",
+      "expr": "-ts_std(ret,20)"
+    },
+    "r4_semivar_asymmetry_ratio_20": {
+      "kind": "expr",
+      "expr": "-(ts_std(dnret, 20) / (ts_std(upret, 20) + 0.0001))",
+      "round": 4,
+      "hypothesis": "A lower ratio of downside to upside realized semi-variance captures asymmetric risk aversion and should predict higher risk-adjusted returns."
+    },
+    "r9_smooth_lowvol_vw_rev_40": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) + rank(-(ts_sum(ret * volume, 40) / (ts_sum(volume, 40) + 0.0001)))",
+      "round": 9,
+      "hypothesis": "Volume-weighted return reversal over 40 days is a slower, more stable signal that complements low volatility and reduces trading costs."
+    },
+    "r4_upside_downside_semivar_gap_20": {
+      "kind": "expr",
+      "expr": "-(ts_std(dnret, 20) - ts_std(upret, 20))",
+      "round": 4,
+      "hypothesis": "Stocks with lower downside semi-variance relative to upside semi-variance exhibit less crash risk and earn a persistent low-risk premium."
+    },
+    "r6_range_volume_corr_20": {
+      "kind": "expr",
+      "expr": "-(ts_corr(range, volume / (ts_mean(volume, 60) + 0.0001), 20))",
+      "round": 6,
+      "hypothesis": "High correlation between daily range and relative volume signals unstable, news-driven trading that subsequently underperforms; shorting this range-volume dependency is a low-turnover risk premium."
+    },
+    "r7_gap_volatility_premium_20": {
+      "kind": "expr",
+      "expr": "-(ts_std(gap, 20) / (ts_std(intraday, 20) + 0.0001))",
+      "round": 7,
+      "hypothesis": "High volatility of overnight gaps relative to intraday volatility signals unstable overnight information and higher risk, predicting lower returns."
+    },
+    "blend_top5_overall": {
+      "kind": "blend",
+      "bases": [
+        "r10_rankprod_lowvol_intraday_rev_30",
+        "r11_lowvol_dual_rev_rankprod_35",
+        "r9_smooth_lowvol_intraday_rev_40",
+        "r8_rank_product_lowvol_intraday_rev",
+        "r2_multi_horizon_low_vol"
+      ]
+    },
+    "r3_clv_persistence_20": {
+      "kind": "expr",
+      "expr": "ts_mean(clv, 20)",
+      "round": 3,
+      "hypothesis": "Persistent positive close location value indicates consistent buying pressure and predicts continued outperformance."
+    },
+    "r7_overnight_intraday_reversal_20": {
+      "kind": "expr",
+      "expr": "-ts_corr(gap, intraday, 20)",
+      "round": 7,
+      "hypothesis": "A persistent negative correlation between overnight gap and intraday return indicates overnight optimism that is systematically reversed during the trading day, predicting lower future returns."
+    },
+    "hold10_r11_lowvol_dual_rev_rankprod_35": {
+      "kind": "hold",
+      "base": "r11_lowvol_dual_rev_rankprod_35",
+      "hold": 10
+    },
+    "r8_rank_product_lowvol_intraday_rev": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(-(ts_sum(intraday * volume, 20) / (ts_sum(volume, 20) + 0.0001)))",
+      "round": 8,
+      "hypothesis": "Product of ranked low volatility and ranked intraday reversal emphasizes stocks strong on both dimensions, potentially enhancing IC."
+    },
+    "r3_range_contraction_vol_scaled_20": {
+      "kind": "expr",
+      "expr": "-(ts_mean(range, 20) / (ts_std(ret, 20) + 0.0001))",
+      "round": 3,
+      "hypothesis": "Range contraction relative to volatility identifies stocks with improving stability and positive future returns."
+    },
+    "r6_abret_volume_corr_20": {
+      "kind": "expr",
+      "expr": "-(ts_corr(abret, volume / (ts_mean(volume, 60) + 0.0001), 20))",
+      "round": 6,
+      "hypothesis": "High correlation between absolute returns and volume indicates fragile, event-driven volatility that underperforms, so shorting this dependency captures a volatility-volume regime premium."
+    },
+    "r9_smooth_lowvol_vw_rev_60": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) + rank(-(ts_sum(ret * volume, 60) / (ts_sum(volume, 60) + 0.0001)))",
+      "round": 9,
+      "hypothesis": "Combining low volatility with 60-day volume-weighted return reversal provides a very slow, persistent signal that should achieve high Net Sharpe at low turnover."
+    },
+    "r10_zscore_lowvol_plus_clv_rev_40": {
+      "kind": "expr",
+      "expr": "zscore(-(ts_std(ret, 10) + ts_std(ret, 60))) + zscore(-(ts_sum(clv * volume, 40) / (ts_sum(volume, 40) + 0.0001)))",
+      "round": 10,
+      "hypothesis": "Combining low volatility with negative volume-weighted clv via zscore yields a smoother orthogonal signal than rank addition."
+    },
+    "r3_range_contraction_ratio_20_60": {
+      "kind": "expr",
+      "expr": "-(ts_mean(range, 20) / (ts_mean(range, 60) + 0.0001))",
+      "round": 3,
+      "hypothesis": "Stocks with recent range contraction relative to their longer-term range exhibit lower future volatility and positive risk-adjusted returns."
+    },
+    "blend_hybrid_core_inc": {
+      "kind": "blend",
+      "bases": [
+        "r10_rankprod_lowvol_intraday_rev_30",
+        "r11_lowvol_dual_rev_rankprod_35",
+        "r9_smooth_lowvol_intraday_rev_40"
+      ]
+    },
+    "r4_abret_dispersion_20": {
+      "kind": "expr",
+      "expr": "-ts_std(abret, 20)",
+      "round": 4,
+      "hypothesis": "Smoothed absolute-return dispersion proxies for persistent idiosyncratic volatility, where lower dispersion should earn a low-volatility premium."
+    },
+    "r8_rank_lowvol_plus_vw_reversal": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) + rank(-(ts_sum(ret * volume, 20) / (ts_sum(volume, 20) + 0.0001)))",
+      "round": 8,
+      "hypothesis": "Combining low volatility and volume-weighted reversal via rank sum captures complementary risk and behavioral effects with reduced turnover."
+    },
+    "r5_abnormal_volume_shock_persistence_10": {
+      "kind": "expr",
+      "expr": "ts_mean(volume / (ts_mean(volume, 60) + 0.0001), 10)",
+      "round": 5,
+      "hypothesis": "Persistent abnormal volume shocks (relative to 60-day average) indicate sustained attention or liquidity demand that predicts continuation of illiquidity-driven returns."
+    },
+    "r2_return_to_vol_20": {
+      "kind": "expr",
+      "expr": "(close / ts_delay(close, 20) - 1) / (ts_std(ret, 20) + 0.0001)",
+      "round": 2,
+      "hypothesis": "Medium-term return scaled by volatility identifies stocks with strong risk-adjusted momentum and lower turnover."
+    },
+    "hold5_r11_lowvol_dual_rev_rankprod_35": {
+      "kind": "hold",
+      "base": "r11_lowvol_dual_rev_rankprod_35",
+      "hold": 5
+    },
+    "r8_zscore_lowvol_plus_semivar_asym": {
+      "kind": "expr",
+      "expr": "zscore(-(ts_std(ret, 10) + ts_std(ret, 60))) + zscore(-(ts_std(dnret, 10) - ts_std(upret, 10) + ts_std(dnret, 60) - ts_std(upret, 60)))",
+      "round": 8,
+      "hypothesis": "Z-score sum of multi-horizon low volatility and semivariance asymmetry combines volatility level and downside-risk asymmetry."
+    },
+    "r2_range_vol_ratio_20": {
+      "kind": "expr",
+      "expr": "-ts_mean(range, 20) / (ts_std(ret, 20) + 0.0001)",
+      "round": 2,
+      "hypothesis": "Low average intraday range relative to close-to-close volatility indicates stable, low-risk stocks."
+    },
+    "r11_lowvol_intraday_rev_gap_rankprod_35": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(-(ts_sum(intraday * volume, 35) / (ts_sum(volume, 35) + 0.0001)) + ts_mean(gap - intraday, 35))",
+      "round": 11,
+      "hypothesis": "Adding a persistent gap-minus-intraday divergence to the low-vol/intraday reversal composite improves residual IC without raising turnover."
+    },
+    "r6_signed_dollar_flow_20": {
+      "kind": "expr",
+      "expr": "-(ts_sum(ret * dollarvol, 20) / (ts_sum(dollarvol, 20) + 0.0001))",
+      "round": 6,
+      "hypothesis": "Persistent signed dollar flow (ret times dollar volume normalized by total dollar volume) proxies for informed accumulation; shorting recent net buying pressure captures reversal of flow-driven overextension."
+    },
+    "r10_zscore_lowvol_plus_gap_div_30": {
+      "kind": "expr",
+      "expr": "zscore(-(ts_std(ret, 10) + ts_std(ret, 60))) + zscore(ts_mean(gap - intraday, 30))",
+      "round": 10,
+      "hypothesis": "A 30-day gap divergence term adds stable orthogonal information to low volatility, with zscore scaling reducing extreme value impact."
+    },
+    "r9_smooth_lowvol_gap_div_60": {
+      "kind": "expr",
+      "expr": "zscore(-(ts_std(ret, 10) + ts_std(ret, 60))) + zscore(ts_mean(gap - intraday, 60))",
+      "round": 9,
+      "hypothesis": "Longer 60-day smoothing of gap-intraday divergence may capture more stable sentiment shifts and improve incremental IC when combined with low volatility."
+    },
+    "r11_lowvol_intraday_rev_zscore_40": {
+      "kind": "expr",
+      "expr": "zscore(-(ts_std(ret, 10) + ts_std(ret, 60))) * zscore(-(ts_sum(intraday * volume, 40) / (ts_sum(volume, 40) + 0.0001)))",
+      "round": 11,
+      "hypothesis": "Z-score combination of low-vol and smoothed intraday reversal preserves ranking power while offering a different scaling profile for ensemble diversification."
+    },
+    "r2_multi_horizon_low_vol": {
+      "kind": "expr",
+      "expr": "-(ts_std(ret, 10) + ts_std(ret, 60))",
+      "round": 2,
+      "hypothesis": "A blend of short and long volatility captures persistent low-risk premium with lower turnover than single-horizon volatility."
+    },
+    "r4_multi_horizon_semivar_asymmetry": {
+      "kind": "expr",
+      "expr": "-(ts_std(dnret, 10) - ts_std(upret, 10) + ts_std(dnret, 60) - ts_std(upret, 60))",
+      "round": 4,
+      "hypothesis": "Combining short- and medium-horizon downside-minus-upside semi-variance differences captures persistent asymmetric risk with low turnover."
+    },
+    "r6_volume_trend_persistence_20": {
+      "kind": "expr",
+      "expr": "-(ts_mean(volume / (ts_mean(volume, 60) + 0.0001), 20) - ts_mean(volume / (ts_mean(volume, 60) + 0.0001), 60))",
+      "round": 6,
+      "hypothesis": "Sustained volume expansion relative to its 60-day baseline reflects crowding and subsequent reversal, so the negative 20-day trend in relative volume is a persistent flow-divergence alpha."
+    },
+    "r7_gap_volume_corr_20": {
+      "kind": "expr",
+      "expr": "-ts_corr(gap, volume / (ts_mean(volume, 60) + 0.0001), 20)",
+      "round": 7,
+      "hypothesis": "A persistent negative correlation between overnight gap and relative volume suggests that high-volume gaps are reversal-prone, predicting lower future returns."
+    },
+    "r2_downside_vol_ratio_20": {
+      "kind": "expr",
+      "expr": "-ts_std(dnret, 20) / (ts_std(ret, 20) + 0.0001)",
+      "round": 2,
+      "hypothesis": "Stocks with lower downside volatility relative to total volatility have better risk-adjusted returns."
+    },
+    "r5_high_volume_exhaustion_20": {
+      "kind": "expr",
+      "expr": "-(close / ts_delay(close, 20) - 1) * (ts_mean(volume, 20) / (ts_mean(volume, 60) + 0.0001))",
+      "round": 5,
+      "hypothesis": "Large positive returns on unusually high volume signal exhaustion and subsequent reversal, as buying pressure is overextended."
+    },
+    "r2_reversal_vol_scaled_20": {
+      "kind": "expr",
+      "expr": "-(close / ts_delay(close, 20) - 1) / (ts_std(ret, 20) + 0.0001)",
+      "round": 2,
+      "hypothesis": "Volatility-scaled 20-day reversal reduces noise and turnover while preserving the reversal premium."
+    },
+    "r10_rankprod_lowvol_intraday_rev_30": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(-(ts_sum(intraday * volume, 30) / (ts_sum(volume, 30) + 0.0001)))",
+      "round": 10,
+      "hypothesis": "A 30-day smoothing of volume-weighted intraday reversal balances turnover and signal persistence, improving incremental IC over 20-day and 40-day windows."
+    },
+    "r5_quiet_pullback_20": {
+      "kind": "expr",
+      "expr": "-(close / ts_delay(close, 20) - 1) * (1 / (ts_mean(volume, 20) / (ts_mean(volume, 60) + 0.0001) + 0.0001))",
+      "round": 5,
+      "hypothesis": "A negative price move accompanied by below-average volume (quiet pullback) is more likely a temporary liquidity-driven dip than a fundamental decline, predicting reversal."
+    },
+    "r4_upside_share_of_variance_20": {
+      "kind": "expr",
+      "expr": "ts_std(upret, 20) / (ts_std(ret, 20) + 0.0001)",
+      "round": 4,
+      "hypothesis": "A higher share of upside variance relative to total variance indicates favorable skewness and lower crash risk, predicting stronger future returns."
+    },
+    "r8_rank_vw_rev_plus_gap_divergence": {
+      "kind": "expr",
+      "expr": "rank(-(ts_sum(ret * volume, 20) / (ts_sum(volume, 20) + 0.0001))) + rank(ts_mean(gap - intraday, 20))",
+      "round": 8,
+      "hypothesis": "Volume-weighted reversal and gap-intraday divergence are distinct reversal mechanisms whose rank sum improves robustness."
+    },
+    "r9_smooth_lowvol_gap_div_40": {
+      "kind": "expr",
+      "expr": "zscore(-(ts_std(ret, 10) + ts_std(ret, 60))) + zscore(ts_mean(gap - intraday, 40))",
+      "round": 9,
+      "hypothesis": "Gap-minus-intraday divergence smoothed over 40 days captures persistent overnight vs. intraday sentiment, orthogonal to low volatility and reversal."
+    },
+    "r4_abret_vol_of_vol_20": {
+      "kind": "expr",
+      "expr": "-ts_std(ts_std(abret, 10), 20)",
+      "round": 4,
+      "hypothesis": "Instability in absolute-return dispersion signals fragile risk conditions, so lower volatility-of-volatility should be rewarded."
+    },
+    "r7_gap_intraday_divergence_20": {
+      "kind": "expr",
+      "expr": "ts_mean(gap - intraday, 20)",
+      "round": 7,
+      "hypothesis": "Stocks with persistent overnight gap outperformance relative to intraday weakness may reflect informed overnight demand and continue to outperform."
+    },
+    "r10_rankprod_lowvol_clv_rev_40": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(-(ts_sum(clv * volume, 40) / (ts_sum(volume, 40) + 0.0001)))",
+      "round": 10,
+      "hypothesis": "Low-volatility stocks with negative volume-weighted clv over 40 days tend to outperform, capturing persistent intraday selling pressure orthogonal to baseline reversal."
+    },
+    "baseline_rev20": {
+      "kind": "expr",
+      "expr": "-(close/ts_delay(close,20)-1)"
+    },
+    "r2_vol_of_vol_20": {
+      "kind": "expr",
+      "expr": "-ts_std(ts_std(ret, 10), 20)",
+      "round": 2,
+      "hypothesis": "Stocks with unstable volatility (high volatility-of-volatility) are riskier and tend to underperform."
+    },
+    "r11_lowvol_dual_rev_rankprod_35": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(-(ts_sum(intraday * volume, 35) / (ts_sum(volume, 35) + 0.0001)) - (ts_sum(ret * volume, 35) / (ts_sum(volume, 35) + 0.0001)))",
+      "round": 11,
+      "hypothesis": "Low-volatility combined with both intraday and volume-weighted reversal captures two distinct liquidity-provision channels with low turnover."
+    },
+    "r7_intraday_reversal_volume_weighted_20": {
+      "kind": "expr",
+      "expr": "-(ts_sum(intraday * volume, 20) / (ts_sum(volume, 20) + 0.0001))",
+      "round": 7,
+      "hypothesis": "Intraday returns on high volume reflect liquidity-driven overreaction and reverse over the next month, so volume-weighted intraday return should negatively predict future returns."
+    },
+    "r5_amihud_illiquidity_20": {
+      "kind": "expr",
+      "expr": "ts_mean(abret / (dollarvol + 0.0001), 20)",
+      "round": 5,
+      "hypothesis": "Stocks with higher average absolute return per dollar volume (Amihud illiquidity) tend to earn a liquidity premium, and the 20-day average is persistent enough to limit turnover."
+    },
+    "r3_lower_shadow_ratio_20": {
+      "kind": "expr",
+      "expr": "ts_mean((close - low) / (range * close + 0.0001), 20)",
+      "round": 3,
+      "hypothesis": "A high lower shadow relative to range indicates buying support and predicts positive future returns."
+    },
+    "r10_rankprod_lowvol_vw_rev_30": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(-(ts_sum(ret * volume, 30) / (ts_sum(volume, 30) + 0.0001)))",
+      "round": 10,
+      "hypothesis": "Volume-weighted return reversal over 30 days combined multiplicatively with low volatility captures persistent flow-driven mispricing with lower turnover."
+    },
+    "r6_ret_volume_corr_20": {
+      "kind": "expr",
+      "expr": "-(ts_corr(ret, volume / (ts_mean(volume, 60) + 0.0001), 20))",
+      "round": 6,
+      "hypothesis": "Stocks whose returns are strongly positively correlated with relative volume exhibit volume-driven momentum that reverses, so the negative correlation is a persistent low-turnover alpha."
+    },
+    "hold10_r10_rankprod_lowvol_intraday_rev_30": {
+      "kind": "hold",
+      "base": "r10_rankprod_lowvol_intraday_rev_30",
+      "hold": 10
+    },
+    "r10_rankprod_lowvol_gap_intraday_div_40": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(ts_mean(gap - intraday, 40))",
+      "round": 10,
+      "hypothesis": "Low-volatility stocks with persistently positive gap-minus-intraday divergence exhibit stronger residual alpha, reflecting overnight information advantage."
+    },
+    "r5_dollar_volume_adjusted_reversal_20": {
+      "kind": "expr",
+      "expr": "-(close / ts_delay(close, 20) - 1) / (ts_mean(dollarvol, 20) + 0.0001)",
+      "round": 5,
+      "hypothesis": "Reversal signals are stronger when dollar volume is low, as illiquid stocks exhibit larger reversal effects due to higher price impact."
+    },
+    "r11_lowvol_intraday_rev_rankprod_50": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(-(ts_sum(intraday * volume, 50) / (ts_sum(volume, 50) + 0.0001)))",
+      "round": 11,
+      "hypothesis": "Longer 50-day smoothing further reduces turnover and noise, targeting higher Net Sharpe and stable incremental IC."
+    },
+    "blend_top3_incremental": {
+      "kind": "blend",
+      "bases": [
+        "r9_smooth_lowvol_intraday_rev_40",
+        "r11_lowvol_intraday_rev_rankprod_50",
+        "r10_rankprod_lowvol_intraday_rev_30"
+      ]
+    },
+    "hold5_blend_top3_overall": {
+      "kind": "hold",
+      "base": "blend_top3_overall",
+      "hold": 5
+    },
+    "blend_top3_overall": {
+      "kind": "blend",
+      "bases": [
+        "r10_rankprod_lowvol_intraday_rev_30",
+        "r11_lowvol_dual_rev_rankprod_35",
+        "r9_smooth_lowvol_intraday_rev_40"
+      ]
+    },
+    "r6_intraday_volume_corr_20": {
+      "kind": "expr",
+      "expr": "-(ts_corr(intraday, volume / (ts_mean(volume, 60) + 0.0001), 20))",
+      "round": 6,
+      "hypothesis": "When intraday returns are positively correlated with relative volume, intraday buying pressure is crowded and mean-reverts; the negative correlation is a stable flow-divergence signal."
+    },
+    "r5_volume_weighted_reversal_20": {
+      "kind": "expr",
+      "expr": "-(ts_sum(ret * volume, 20) / (ts_sum(volume, 20) + 0.0001))",
+      "round": 5,
+      "hypothesis": "Reversal is stronger when recent price moves occur on high volume, as high-volume moves are more likely driven by liquidity shocks than fundamentals."
+    },
+    "r8_zscore_lowvol_plus_gap_divergence": {
+      "kind": "expr",
+      "expr": "zscore(-(ts_std(ret, 10) + ts_std(ret, 60))) + zscore(ts_mean(gap - intraday, 20))",
+      "round": 8,
+      "hypothesis": "Z-score sum of low volatility and gap-intraday divergence blends persistent risk and overnight/intraday mispricing signals."
+    },
+    "r3_upper_shadow_ratio_20": {
+      "kind": "expr",
+      "expr": "-(ts_mean((high - close) / (range * close + 0.0001), 20))",
+      "round": 3,
+      "hypothesis": "A high upper shadow relative to range signals selling pressure and predicts negative future returns."
+    },
+    "r3_clv_vol_scaled_20": {
+      "kind": "expr",
+      "expr": "ts_mean(clv, 20) / (ts_std(ret, 20) + 0.0001)",
+      "round": 3,
+      "hypothesis": "Smoothed CLV scaled by volatility captures persistent intraday sentiment with lower turnover and orthogonal information."
+    },
+    "hold10_blend_top3_overall": {
+      "kind": "hold",
+      "base": "blend_top3_overall",
+      "hold": 10
+    },
+    "r9_smooth_lowvol_intraday_rev_40": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(-(ts_sum(intraday * volume, 40) / (ts_sum(volume, 40) + 0.0001)))",
+      "round": 9,
+      "hypothesis": "Smoothing the volume-weighted intraday reversal over 40 days reduces turnover while retaining its negative predictive power, and combining with multi-horizon low volatility creates a persistent, orthogonal alpha."
+    },
+    "hold5_r10_rankprod_lowvol_intraday_rev_30": {
+      "kind": "hold",
+      "base": "r10_rankprod_lowvol_intraday_rev_30",
+      "hold": 5
+    },
+    "r7_volume_conditioned_gap_reversal_20": {
+      "kind": "expr",
+      "expr": "-(ts_sum(gap * volume, 20) / (ts_sum(volume, 20) + 0.0001))",
+      "round": 7,
+      "hypothesis": "Overnight gaps accompanied by high relative volume are more likely to be overreactions that reverse, so volume-weighted gap should negatively predict returns."
+    },
+    "r9_smooth_lowvol_intraday_rev_60": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(-(ts_sum(intraday * volume, 60) / (ts_sum(volume, 60) + 0.0001)))",
+      "round": 9,
+      "hypothesis": "A 60-day smoothing of volume-weighted intraday reversal further lowers turnover and may capture longer-term reversal effects while maintaining incremental IC."
+    },
+    "r11_lowvol_vw_rev_rankprod_35": {
+      "kind": "expr",
+      "expr": "rank(-(ts_std(ret, 10) + ts_std(ret, 60))) * rank(-(ts_sum(ret * volume, 35) / (ts_sum(volume, 35) + 0.0001)))",
+      "round": 11,
+      "hypothesis": "A 35-day volume-weighted reversal paired with slow low-volatility offers a persistent, cost-efficient composite with strong Net Sharpe."
+    }
+  },
+  "signs": {
+    "baseline_lv20": 1,
+    "baseline_rev20": 1,
+    "r2_multi_horizon_low_vol": 1,
+    "r2_vol_of_vol_20": 1,
+    "r2_return_to_vol_20": -1,
+    "r2_reversal_vol_scaled_20": 1,
+    "r2_range_vol_ratio_20": -1,
+    "r2_downside_vol_ratio_20": -1,
+    "r3_range_contraction_ratio_20_60": 1,
+    "r3_clv_persistence_20": -1,
+    "r3_upper_shadow_ratio_20": -1,
+    "r3_lower_shadow_ratio_20": -1,
+    "r3_clv_vol_scaled_20": -1,
+    "r3_range_contraction_vol_scaled_20": -1,
+    "r4_upside_downside_semivar_gap_20": -1,
+    "r4_semivar_asymmetry_ratio_20": -1,
+    "r4_abret_dispersion_20": 1,
+    "r4_abret_vol_of_vol_20": 1,
+    "r4_upside_share_of_variance_20": -1,
+    "r4_multi_horizon_semivar_asymmetry": -1,
+    "r5_amihud_illiquidity_20": 1,
+    "r5_volume_weighted_reversal_20": 1,
+    "r5_abnormal_volume_shock_persistence_10": -1,
+    "r5_quiet_pullback_20": 1,
+    "r5_high_volume_exhaustion_20": 1,
+    "r5_dollar_volume_adjusted_reversal_20": 1,
+    "r6_ret_volume_corr_20": 1,
+    "r6_abret_volume_corr_20": 1,
+    "r6_signed_dollar_flow_20": 1,
+    "r6_intraday_volume_corr_20": 1,
+    "r6_range_volume_corr_20": 1,
+    "r6_volume_trend_persistence_20": 1,
+    "r7_gap_intraday_divergence_20": 1,
+    "r7_overnight_intraday_reversal_20": -1,
+    "r7_volume_conditioned_gap_reversal_20": -1,
+    "r7_gap_volatility_premium_20": 1,
+    "r7_intraday_reversal_volume_weighted_20": 1,
+    "r7_gap_volume_corr_20": 1,
+    "r8_rank_lowvol_plus_vw_reversal": 1,
+    "r8_rank_lowvol_plus_intraday_rev": 1,
+    "r8_rank_vw_rev_plus_gap_divergence": 1,
+    "r8_zscore_lowvol_plus_semivar_asym": 1,
+    "r8_rank_product_lowvol_intraday_rev": 1,
+    "r8_zscore_lowvol_plus_gap_divergence": 1,
+    "r9_smooth_lowvol_intraday_rev_40": 1,
+    "r9_smooth_lowvol_vw_rev_40": 1,
+    "r9_smooth_lowvol_gap_div_40": 1,
+    "r9_smooth_lowvol_intraday_rev_60": 1,
+    "r9_smooth_lowvol_vw_rev_60": 1,
+    "r9_smooth_lowvol_gap_div_60": 1,
+    "r10_rankprod_lowvol_clv_rev_40": 1,
+    "r10_rankprod_lowvol_gap_intraday_div_40": 1,
+    "r10_zscore_lowvol_plus_clv_rev_40": 1,
+    "r10_rankprod_lowvol_intraday_rev_30": 1,
+    "r10_zscore_lowvol_plus_gap_div_30": 1,
+    "r10_rankprod_lowvol_vw_rev_30": 1,
+    "r11_lowvol_dual_rev_rankprod_35": 1,
+    "r11_lowvol_intraday_rev_gap_rankprod_35": 1,
+    "r11_lowvol_vw_rev_rankprod_35": 1,
+    "r11_lowvol_intraday_rev_rankprod_25": 1,
+    "r11_lowvol_intraday_rev_rankprod_50": 1,
+    "r11_lowvol_intraday_rev_zscore_40": -1,
+    "blend_top3_overall": 1,
+    "blend_top5_overall": 1,
+    "blend_top3_incremental": 1,
+    "blend_hybrid_core_inc": 1,
+    "hold5_r10_rankprod_lowvol_intraday_rev_30": 1,
+    "hold10_r10_rankprod_lowvol_intraday_rev_30": 1,
+    "hold5_r11_lowvol_dual_rev_rankprod_35": 1,
+    "hold10_r11_lowvol_dual_rev_rankprod_35": 1,
+    "hold5_blend_top3_overall": 1,
+    "hold10_blend_top3_overall": 1
+  },
+  "ranking_rule": "100*min(trainIC,valIC) + 0.5*min(trainNetSharpe,valNetSharpe) + 40*min(trainIncIC,valIncIC)",
+  "splits": {
+    "train": [
+      "2018-01-02 00:00:00",
+      "2021-12-23 00:00:00",
+      967
+    ],
+    "val": [
+      "2022-01-04 00:00:00",
+      "2023-12-21 00:00:00",
+      478
+    ]
+  },
+  "discovery_assets": 1290,
+  "discovery_rows": 2043726
+}

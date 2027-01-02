@@ -1,0 +1,27 @@
+{
+  "selected_barra_agent_alphas": [
+    "b2_ind_rank_overnight_intraday_div_10"
+  ],
+  "full_pure_alpha_pool_members": [
+    "pool_r4_semivar20",
+    "pool_r7_intravw20",
+    "b2_ind_rank_overnight_intraday_div_10"
+  ],
+  "opencode_calls": 5,
+  "opencode_prompt_tokens": 9795,
+  "opencode_completion_tokens": 3054,
+  "splits": {
+    "train": [
+      "2021-05-06",
+      "2022-12-23"
+    ],
+    "val": [
+      "2023-01-03",
+      "2023-12-22"
+    ],
+    "frozen_oos_2024": [
+      "2024-01-02",
+      "2024-12-26"
+    ]
+  }
+}

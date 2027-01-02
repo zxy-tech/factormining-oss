@@ -1,0 +1,16 @@
+{
+  "opencode_rounds_completed": 10,
+  "rounds_range": "Round 2 - Round 11 (10 OpenCode rounds after Round 1 baseline)",
+  "opencode_model": "deepseek-v4.1-flash",
+  "opencode_calls": 10,
+  "opencode_prompt_tokens": 24399,
+  "opencode_completion_tokens": 6636,
+  "new_candidates_attempted": 60,
+  "new_candidates_valid": 60,
+  "finalists_evaluated_oos": 25,
+  "discovery_assets": 1290,
+  "discovery_rows": 2043726,
+  "oos_assets": 3710,
+  "oos_rows_with_warmup": 3312100,
+  "elapsed_seconds": 396.5
+}
