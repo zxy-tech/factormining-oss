@@ -1,102 +1,116 @@
-# 基于 OpenCode LLM 闭环与 Barra 风险归因的 A 股量价 Alpha 因子挖掘研究报告
+# FactorMining OSS：基于 OpenCode LLM 闭环与 Barra 风险归因的 A 股量价 Alpha 因子挖掘研究报告
 
-> **项目架构**：`zxy-tech/factormining-oss`（Template IR + `LocalBacktestAdapter` 数值一致性校验） + OpenCode API（`deepseek-v4.1-flash`）  
-> **研究周期**：2018–2026 全市场 A 股日频量价面板（`staged_hist` 3,806 股，106 Parquet 分片） + `multifactor-data`（5,316 股，含 31 个申万一级行业、流通市值、ST/停牌标记）  
-> **核心主线**：**Round 1 静态基准 → 10 轮 OpenCode 闭环演进 → 深度 OOS 诊断 → Barra 风格归因揭露“伪 Alpha” → 升级 Barra-Aware Agent 实现纯 Alpha 跃升**
-
----
-
-## 1. 研究背景与核心问题
-
-量化因子挖掘面临两个长期痛点：
-1. **搜索效率与成本陷阱**：传统人工构造或静态模板容易产生高换手因子（日换手 50%–150%），在扣除 A 股双边交易成本后净值大幅转负；
-2. **伪 Alpha 与风格拥挤（Reward Hacking）**：仅以原始 RankIC 或多空夏普为目标，算法极易向低波动（ResVol）、低流动性（Liquidity）和负 Beta 风格集中；一旦放入机构级 Barra 风险模型做全风格+行业中性化，大量表面光鲜的因子会瞬间失效。
-
-本项目基于开源引擎 `factormining-oss` 与 **OpenCode API**，构建了一套**严格防前视泄露、可审计、可复现**的闭环因子研究流水线，并实证检验了“朴素目标 Agent”与“Barra-Aware Agent”的本质差异。
+> **项目仓库**：`zxy-tech/factormining-oss`（Template IR + Modified AlphaLens + OpenCode LLM Harness + Barra CNE5/CNE6）  
+> **核心主线**：**系统架构设计（Data · Memory · Backtest）→ 严格字段/算子数学定义与本地迭代机制 → 10 轮闭环实证与 OOS 诊断 → Barra 风险归因与三大改进闭环（Barra-Aware Agent 纯 Alpha 跃升）**
 
 ---
 
-## 2. 实验设计与防泄露协议
+## 1. 整体框架设计（System Architecture & Philosophy）
 
-| 实验阶段 | 数据集与股票池 | 切分协议（严格防前视） | 评估与风控口径 |
+### 1.1 设计哲学：`Data · Memory · Backtest` 三大支柱
+- **Data（数据底座）**：完整量化研究涵盖量价、基本面、分析师预期、舆情与另类数据；本开源版聚焦日频量价面板（`staged_hist` 3,806 股 / `multifactor-data` 5,316 股），明确界定日频量价的信息天花板。
+- **Memory（核心护城河）**：基座 LLM 是可替换的通用推理算力，真正构成研究壁垒的是 Harness 内的 **Memory 系统**，体现在三个维度：
+  1. **广义奖励函数**：综合跨样本稳定性、扣费净夏普、增量残差 IC、Barra 风格惩罚与池相关性门控；
+  2. **因子与经验数据库维护**：增删改、进化/退化淘汰拥挤因子、去重集合与错误记忆；
+  3. **回测驱动的协同进化**：不仅迭代因子表达式，更推动特征代码、算子库、Critic 诊断与研究 Skill 升级。
+- **Backtest（回测引擎）**：基于开源 `AlphaLens` 修改版（`AlphaLensModifyAdapter`）与 `LocalBacktestAdapter`，严格执行防前视协议与 Barra 截面归因。
+
+### 1.2 `factormining-oss` 四层工程架构
+1. **数据接入层（`generation_two/adapters/multifactor_data.py`）**：
+   - 统一抽象为 `PanelDataset(dates, assets, fields, groups)`，支持 Parquet 宽表/MultiIndex（自动映射申万行业 `l1_indus`）、零依赖 CSV 与内置演示面板三种模式。
+2. **符号中间表示与编译层（`generation_two/ir/template_ir.py`）**：
+   - 将 FastExpr 字符串解析为强类型 AST（`FieldRef` / `Literal` / `Call`），分离逻辑字段、规范算子名与窗口语义，在编译期拦截非法算子、越界窗口与语法错误。
+3. **双引擎回测与服务层（`generation_two/adapters/`、`server/`、`frontend/alphalens/`、`plugins/`、`security/`）**：
+   - **参考引擎 + 向量化加速双校验**：所有 LLM 生成的表达式先在观测子样本上用 `LocalBacktestAdapter` 逐点求值，与 pandas/numpy 向量引擎做数值一致校验（`rtol=8e-4, atol=3e-6`），确保零语义漂移；
+   - **独立交互分析台**：FastAPI REST 接口（`/api/v1/alphalens/*`）+ 零 CDN 静态前端控制台，支持版本化外部私有插件契约（`plugins/`）、RBAC 鉴权与 0600 凭证隔离（`security/`）。
+4. **Memory Harness 与 LLM 闭环层（`research/`）**：
+   - 串联 OpenCode API（`deepseek-v4.1-flash`）、防泄露 Train/Val 评估、广义奖励与 Critic 反馈、Selection Lock 冻结与全市场 OOS / Barra 检验。
+
+---
+
+## 2. 本地迭代机制、字段与算子精确定义
+
+### 2.1 本地到底在迭代什么？（四层闭环状态）
+每一轮本地迭代（Round $k \to k+1$）并非盲目随机生成表达式，而是在持续更新 **4 类结构化 Memory 状态**：
+1. **表达式 AST 与窗口结构**：单特征探索（R2–R7）→ 跨族非线性秩乘积（R8）→ 拉长平滑窗口降换手（R9–R11：$20\to30\to40\to50$日）→ 行业内微观结构纯 Alpha（B1–B5）；
+2. **正/负反馈排行榜记忆**：每轮自动汇总 `Top-10` 综合高分因子、`Top-5` 最高增量 IC 因子（正反馈），以及高换手陷阱与高风格泄露因子（负反馈）喂给 LLM；
+3. **约束与去重记忆**：维护表达式归一化去重集合 `seen_exprs`、IR/对齐错误列表（触发单次自动修复）以及纯 Alpha 池收益序列 `pool_net_pre24`（用于相关性门控）；
+4. **Harness 自身演进（代码/特征/奖励迭代）**：阶段二 Barra 归因暴露朴素奖励的 Reward Hacking 后，主动迭代升级特征库（新增 `vwap_dev`/`turn`/影线）、算子库（新增 `ind_rank`）与奖励函数（$\text{Score}_{\text{R2-R11}} \to \text{Score}_{\text{Barra}}$）。
+
+### 2.2 精确字段定义（全部严格 $t$ 日收盘可观测，无前视）
+
+| 字段名 | 所属阶段 | 精确数学定义（基于原始 OHLCV / `amount` / `float_cap`） | 金融含义 |
 |---|---|---|---|
-| **Round 1 基准** | `staged_hist`（3,806 股，2017–2026） | Train 18–21 / Val 22–23 / Test 24–26（边界 6 日 purge） | `t` 日收盘计算、`t+1` 收盘建仓、`C[t+2]/C[t+1]-1`，五分位等权多空，单边 10 bp |
-| **Rounds 2–11（朴素 OpenCode Agent）** | 发现集：1/3 确定性哈希（1,290 股）；冻结 OOS：全市场 3,710 股 | 全部 10 轮生成与选优仅看 2018–2023，锁定 `selection_lock.json` 后评估 2024–2026 | 100% 通过 `Template IR` + `LocalBacktestAdapter` 数值对齐校验（60/60 合法） |
-| **Stage 2（Barra 风格归因与中性化）** | `multifactor-data`（5,316 股，2021–2024） | 全样本 2021–2024（887 日）+ 冻结 2024 OOS（239 日） | 严格剔除 ST/停牌/零量；6 大 Barra 风格（Size/NLSize/Beta/Mom/ResVol/Liq）+ 31 申万一级行业；每日截面 WLS $R^2$ 中位数 `30.4%` |
-| **Stage 2.5（Barra-Aware Agent 5 轮强化）** | `multifactor-data`（5,316 股，ST/停牌剔除） | Train 21–22（401 日）/ Val 23（237 日）选优锁定 → **冻结 2024 OOS（239 日）** | 奖励函数直接针对 **Full-Barra 中性化后 5 日重叠 10bp 净 Sharpe** + 纯 Alpha 池相关性门控；新增 `vwap_dev`、`turn`、影线与 `ind_rank` |
+| `ret` | R1–R11, B1–B5 | $r_{i,t} = C_{i,t}^{\text{adj}} / C_{i,t-1}^{\text{adj}} - 1$（过滤 $|r|<0.35$） | 后复权日收益率 |
+| `upret` / `dnret` / `abret` | R2–R11, B1–B5 | $\max(r_{i,t}, 0)$ / $\min(r_{i,t}, 0)$ / $|r_{i,t}|$ | 上行收益、下行收益、绝对收益 |
+| `intraday` / `gap` | R2–R11, B1–B5 | $C_{i,t}^{\text{raw}}/O_{i,t}^{\text{raw}} - 1$ ； $O_{i,t}^{\text{adj}}/C_{i,t-1}^{\text{adj}} - 1$ | 日内收益、隔夜跳空收益 |
+| `range` / `clv` | R2–R11, B1–B5 | $(H_t - L_t)/C_t$ ； $(2C_t - H_t - L_t)/(H_t - L_t)$ | 日内振幅、收盘价位置值（CLV） |
+| `dollarvol` | R2–R11 | $C_{i,t}^{\text{adj}} \cdot V_{i,t}^{\text{adj}}$ | 成交额代理 |
+| `vwap_dev` | **Barra-Agent (B1–B5)** | $C_{i,t}^{\text{raw}} / (\text{Amount}_{i,t} / \text{Vol}_{i,t}) - 1$（$|x|<0.25$） | **收盘相对日内均价（VWAP）偏离** |
+| `turn` | **Barra-Agent (B1–B5)** | $\text{Amount}_{i,t} / \text{FloatCap}_{i,t}$ | **日换手率** |
+| `upper_shadow` / `lower_shadow` / `shadow_asym` | **Barra-Agent (B1–B5)** | $(H_t - \max(O_t,C_t))/C_t$ ； $(\min(O_t,C_t)-L_t)/C_t$ ； $\text{lower}-\text{upper}$ | 上影线、下影线与影线不对称度 |
+
+### 2.3 规范 FastExpr 算子数学定义
+
+| 算子类别 | 算子签名 | 精确数学与工程定义 |
+|---|---|---|
+| **截面算子** | `rank(x)` (`cs_rank`) | 截面百分位排名：$\frac{\text{rank}_i(x_{t,i}) - 1}{N_t - 1} \in [0, 1]$（仅在当日有效股票集上计算） |
+| | `zscore(x)` (`cs_zscore`) | 截面标准化：$(x_{t,i} - \mu_t) / \sigma_t$ |
+| | **`ind_rank(x)`** | **申万一级行业内百分位排名**：按 `l1_indus`（31 行业）分组独立计算 $\text{pct\_rank}$，原生行业中性 |
+| **时序算子**（$n\in[2,120]$，严格因果 `min_periods=n`） | `ts_delay(x, n)` / `ts_delta(x, n)` | $x_{t-n}$ ； $x_t - x_{t-n}$ |
+| | `ts_mean` / `ts_std` / `ts_sum` | 过去 $n$ 日滚动均值、样本标准差、滚动求和 |
+| | `ts_min` / `ts_max` / `ts_corr(x, y, n)` | 过去 $n$ 日滚动极值、两序列滚动皮尔逊相关系数 |
+| **元素算子** | `+`, `-`, `*`, `/`, `-x`, `abs(x)`, `log(x)` | 逐元素运算；`log` 仅对 $x>0$ 定义；除法加 $+10^{-4}$ 防除零 |
+
+### 2.4 交易时间轴与广义奖励函数（阶段一）
+- **严格防前视时间轴**：$t$ 日收盘计算信号 $s_{i,t}$ → $t+1$ 日收盘按五分位等权建仓（Q5 多 50%、Q1 空 50%，或 5 日重叠持仓 $w_t^{\text{hold5}}=\frac{1}{5}\sum_{k=0}^{4} w_{t-k}$）→ 目标收益 $y_{i,t}=C_{i,t+2}/C_{i,t+1}-1$，单边换手成本 $c \cdot \|w_t - w_{t-1}\|_1$（默认 $c=10\text{ bp}$）。
+- **阶段一奖励函数（Rounds 2–11，仅在 Train 18–21 / Val 22–23 计算）**：
+  $$\text{Score}_{\text{R2--R11}} = 100\cdot\min(\text{IC}_{\text{tr}}, \text{IC}_{\text{va}}) + 0.5\cdot\min(\text{NetSh}_{\text{tr}}, \text{NetSh}_{\text{va}}) + 40\cdot\min(\text{IncIC}_{\text{tr}}, \text{IncIC}_{\text{va}})$$
 
 ---
 
-## 3. 阶段一：10 轮 OpenCode 闭环演进与深度 OOS 诊断
+## 3. 实证一：10 轮 OpenCode 闭环演进与冻结 OOS 诊断
 
-### 3.1 闭环演进规律（Rounds 2–11）
-OpenCode（`deepseek-v4.1-flash`）每轮读取前序轮次的 Train/Val 指标与增量 IC，围绕 10 个研究主题递进演化：
-- **R2**：发现多尺度低波 `-(ts_std(ret,10)+ts_std(ret,60))`，超越单窗口 `LowVol20`；
-- **R4**：发现上下行半方差不对称 `ts_std(dnret,20)-ts_std(upret,20)`，天然低相关且高夏普；
-- **R5–R7**：发现量加权日内反转 `-(ts_sum(intraday*volume,20)/(ts_sum(volume,20)+0.0001))`；
-- **R8–R11**：将多尺度低波与量加权日内反转通过**截面秩乘积（Rank Product）**结合，并拉长平滑窗口至 30–50 日（`r11_lowvol_intraday_rev_rankprod_50`），将日换手压低至 `15.6%`。
-
-### 3.2 冻结样本外核心表现（2024–2026，全市场 3,710 只 A 股，10 bp 扣费）
-
-| 策略 / 因子 | OOS IC (NW t) | 增量 IC (t) | 5D IC | 20D IC | 10bp 净 Sharpe | Sortino | 最大回撤 | 日换手 | 盈亏平衡 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `Base: LowVol20` | 0.0493 (5.08) | 0.0205 (2.66) | 0.0671 | 0.0820 | 0.53 | 0.88 | -16.28% | 13.1% | 31.4 bp |
-| `Base: Rev20` | 0.0397 (5.10) | 0.0023 (1.10) | 0.0632 | — | 0.33 | 0.48 | -18.77% | 35.4% | 14.0 bp |
-| **`R11: Flagship50`** | **0.0600** (8.02) | **0.0257** (8.86) | **0.0876** | **0.1057** | **1.03** | 1.70 | -12.78% | 15.6% | 39.8 bp |
-| **`R4: SemiVarGap`** | 0.0451 (7.70) | 0.0056 (1.97) | 0.0688 | 0.0771 | **1.15** | 1.72 | -11.31% | 26.0% | 24.7 bp |
-| **`Hold5 Top3 Blend`** | **0.0607** (8.35) | 0.0225 (7.70) | **0.0873** | **0.1069** | **1.04** | 1.75 | -11.94% | **8.7%** | **63.6 bp** |
-| **`Combo: Hold5 + R4`** | 0.0529 | 0.0140 | — | — | **1.36** | **2.23** | **-11.22%** | 17.4% | — |
-
-### 3.3 深度诊断揭示的 3 个隐患
-1. **A 股多空不对称显著改善，但极低波尾部仍有拥挤**：`LowVol20` 多头（Q5）年化超额仅 `+1.87%`（仅占多空价差 `9.1%`）；`R11` 与 `R4` 将 Q5 多头超额拉升至 **`+8.06% ~ +9.72%`**（占比 `26%–30%`），但 `R11` 的 Q4 (`+9.88%`) 略高于 Q5 (`+8.06%`)。
-2. **市场状态暴露不均衡**：`LowVol20` 与 `R11` 在下跌日 Sharpe 极高（`+9.7 ~ +10.5`），但在上涨日回撤显著（`-6.3 ~ -8.1`），呈现明显**负 Beta 暴露**；而 `R4` 在上涨日（`+1.79`）与下跌日（`+0.32`）均为正。
-3. **机制拆解**：`corr(R4, Rev20) = 0.933`，说明 `R4` 是 20 日反转的非线性半方差自适应缩放形态，但净 Sharpe 较 `Rev20` 提升 **+248%**（`0.33 → 1.15`），且与 `R11` 相关性仅 `0.248`。
+- **具体演进案例解剖**：`R1 LowVol20`（`-ts_std(ret,20)`，OOS 净 Sharpe `0.53`）→ `R2 MultiLowVol`（`-(ts_std(ret,10)+ts_std(ret,60))`，引入短长结合多尺度）→ `R7 IntraVW20`（量加权日内反转）→ `R8 RankProd`（跨族非线性秩乘积，Val IC 跃升至 `0.0645`）→ `R9–R11 Flagship50`（拉长量加权日内反转窗口 `20→30→40→50d`，日换手压降至 `15.6%`，OOS 净 Sharpe 翻倍至 **`1.03`**）→ `Hold5 Top3 + R4`（5 日重叠持仓 + 正交 `R4 SemiVarGap`，日换手降至 `8.7%`~`17.4%`，OOS 净 Sharpe 跃升至 **`1.36`**，Sortino **`2.23`**，最大回撤 `-11.22%`）。
+- **深度诊断暴露的核心隐患**：
+  1. **五分位多头改善但极低波尾部拥挤**：`R11` 与 `R4` 将 Q5 多头超额从 `LowVol20` 的 `+1.87%`（占比 9.1%）提升至 `+8.06%~+9.72%`（占比 26%–30%），但 `R11` 的 Q4 (`+9.88%`) 略高于 Q5 (`+8.06%`)；
+  2. **市场状态暴露严重分化**：`LowVol20` 与 `R11` 在下跌日 Sharpe 极高（`+9.7~+10.5`），上涨日回撤显著（`-6.3~-8.1`），暴露强负 Beta；而 `R4` 在上涨日（`+1.79`）与下跌日（`+0.32`）均为正。
 
 ---
 
-## 4. 阶段二：Barra 风格归因与中性化——揭露“伪 Alpha”
+## 4. 实证二与实证三：Barra 风险模型构建、归因诊断与三大实质性改进
 
-在 5,316 只剔除 ST/停牌后的 A 股全样本上构建 6 大 Barra 风格 + 31 申万一级行业模型：
+### 4.1 Barra CNE5/CNE6 风险模型精确构建（5,316 只 A 股，剔除 ST/停牌）
+1. **6 大量价风格因子（按标准正交化顺序，3×MAD 去极值 + 截面标准化）**：
+   - `Size` $= \ln(\text{FloatCap})$；
+   - `NLSize` $= \text{orth}(\text{Size}^3 \mid \text{Size})$；
+   - `Beta` $= \text{Cov}_{60}(r_i, r_m)/\text{Var}_{60}(r_m)$（$r_m$ 为流通市值加权市场收益）；
+   - `Momentum` $= C_{t-20}/C_{t-120} - 1$（跳过近 20 日剔除短期反转）；
+   - `ResVol` $= \text{orth}(\sigma_{60}(r_i - \beta_i r_m) \mid \text{Beta}, \text{Size})$；
+   - `Liquidity` $= \text{orth}(\ln\overline{\text{turn}}_{20} \mid \text{Size})$。
+2. **每日截面 $\sqrt{\text{FloatCap}}$ 加权 WLS 回归与收益归因恒等式**（中位数 $R^2 = 30.4\%$）：
+   $$r_{i,t+1} = \sum_{k=1}^{6} X_{i,t}^{(k)} f_{k,t+1} + \sum_{j=1}^{31} I_{i,t}^{(j)} g_{j,t+1} + \varepsilon_{i,t+1}$$
+   $$w_t^\top r_{t+1} = \underbrace{\sum_{k=1}^{6}(w_t^\top X_t^{(k)}) f_{k,t+1}}_{\text{风格收益}} + \underbrace{\sum_{j=1}^{31}(w_t^\top I_t^{(j)}) g_{j,t+1}}_{\text{行业收益}} + \underbrace{w_t^\top \varepsilon_{t+1}}_{\text{纯特质 Alpha}}$$
+3. **归因揭露的真相**：
+   - `Base: LowVol20` **83.3%** 收益来自风格敞口（纯 Alpha `t=1.21` 不显著），全 Barra 中性后净 Sharpe 跌至 **`-0.70`**；
+   - `R11: Flagship50` 在**行业+市值中性**下高达 **`2.06`**（`Top3+R4` 达 **`2.19`**），但全 Barra 中性后降至 **`-0.06`**（约 75% 来自 `ResVol`/`Liquidity` 风格）；
+   - `R4` 与 `R7` 含 **56.0%–61.4% 纯特质 Alpha**（纯 Alpha Sharpe `2.35–2.52`, `t=4.40–4.86`），全 Barra 中性后仍稳健存活（`+0.85` / `+0.68`，2024 OOS `+2.05` / `+1.09`）。
 
-| 因子 | Beta / ResVol / Liq 暴露 | 纯 Alpha 占比（21–24） | 纯 Alpha Sharpe (t) | **行业+市值中性 5d 净 Sharpe** | **全 Barra 中性 5d 净 Sharpe（21–24 / 2024 OOS）** |
-|---|---|---:|---:|---:|---:|
-| `Base: LowVol20` | -0.52 / **-0.95** / **-0.99** | **16.7%** | 0.65 (1.21, 不显著) | 1.63 | **-0.70** / +0.70 |
-| `R11: Flagship50` | -0.37 / **-1.02** / **-0.96** | 21.8% | 1.05 (1.95) | **2.06** | **-0.06** / +0.78 |
-| `Top3 Blend` | -0.38 / -0.97 / -0.96 | 24.8% | 1.17 (2.23) | **2.10** | +0.10 / +0.62 |
-| `Top3 + R4 (50/50)` | -0.25 / -0.73 / -0.77 | 36.7% | 1.84 (3.48) | **2.19**（MDD -4.97%） | +0.23 / +0.98 |
-| **`R4: SemiVarGap`** | **-0.04** / -0.27 / -0.35 | **56.0%** | **2.35 (4.40)** | **1.98**（MDD -3.10%） | **+0.85** / **+2.05** |
-| **`R7: IntraVW-Rev`** | **-0.03** / -0.31 / -0.46 | **61.4%** | **2.52 (4.86)** | **1.96**（MDD -3.99%） | **+0.68** / **+1.09** |
+### 4.2 基于 Barra 诊断实施的三大实质性改进（Before vs. After）
 
-**核心归因结论**：
-- 朴素 Agent 因为奖励函数偏重原始 IC 且缺乏 `ResVol`/`Liquidity`/行业控制，发生了典型的 **Reward Hacking**，收敛到重风格暴露的 `R11`；
-- 真正能穿越全 Barra 中性化检验的是 **微观结构纯 Alpha**（`R4` 偏度半方差反转、`R7` 日内量加权反转），其纯特质 Alpha 占比高达 `56%–61%`。
+| 改进维度 | 改进前（朴素 10 轮 Agent） | 改进后（Barra-Aware Agent） | 解决的核心痛点 |
+|---|---|---|---|
+| **① 评估架构改进**<br/>（事后检验 → 环内前置投影） | 候选先按原始信号回测打分，全流程结束后才做 Barra 归因 | 每日预计算投影算子 $P_t = (X_t^\top X_t + \lambda I)^{-1} X_t^\top$，**每个候选在打分前强制剥离全部 6 风格 + 31 行业** | 彻底堵死“靠低波/低换手刷高分”的 Reward Hacking 漏洞 |
+| **② 奖励与 Critic 改进**<br/>（原始 IC → 纯 Alpha + 双门控） | 原始 IC 权重（100）主导，仅用 3 个简单控制项，无风格暴露惩罚 | 升级为 $\text{Score}_{\text{Barra}}$：直指 Full-Barra 5d 10bp 净 Sharpe，叠加 $|\text{Exp}_{\text{RV}}|>0.5$ 惩罚与 $\rho_{\text{pool}}>0.55$ 相关性门控，每轮向 Critic 通报风格泄露 | 强制 Agent 放弃低波拥挤区，转向正交纯 Alpha 探索 |
+| **③ 特征与算子空间改进**<br/>（波动率空间 → 微观结构空间） | 仅开放基础 OHLCV 衍生特征与全市场 `rank` | 定向新增 `vwap_dev`、`turn`、上下影线与申万行业内排名算子 **`ind_rank(x)`** | 为 Agent 提供与 Barra 风格天然正交的微观结构武器 |
 
----
-
-## 5. 阶段 2.5：升级 Barra-Aware Agent——5 轮纯 Alpha 强化验证
-
-将 **Full-Barra 中性化后 5 日重叠 10bp 净 Sharpe**、**风格暴露惩罚**与**纯 Alpha 池相关性门控**直接嵌入 OpenCode Agent 闭环，并开放 `vwap_dev`、`turn`、上下影线与行业内排名 `ind_rank(x)`，在 `2021–2023`（Train/Val）跑 5 轮（B1–B5）后，锁定纯 Alpha 池并在 **冻结 2024 OOS** 上检验：
-
-- **新挖掘出的高纯度 Alpha（极低 ResVol 暴露）**：
-  - `b1_vwap_dev_reversal_20` / `b2_ind_rank_vwap_dev_rev_20`：`-ind_rank(ts_mean(vwap_dev, 20))`（ResVol `-0.06`，Train FB-NetSh `1.89`，2023 Val **`+1.01`**）
-  - `b5_ind_vwap_dev_skew_30`：`-ind_rank(ts_mean(vwap_dev - ts_mean(vwap_dev, 30), 30))`（ResVol `+0.05`，Train `1.83`，2023 Val **`+1.12`**）
-  - `b2_ind_rank_overnight_intraday_div_10`：`+ind_rank(ts_mean(gap - intraday, 10))`（Train `0.70`，2023 Val **`+0.79`**，冻结 2024 OOS **`+0.58`**）
-
-- **Full-Barra 中性化净 Sharpe（5 日重叠、10 bp 扣费）端到端跃升**：
-
-| 演进阶段 | 2023 Val（最难纯 Alpha 年） | 冻结 2024 OOS | 全样本 2021–2024 | 全样本最大回撤 | 盈亏平衡 |
-|---|---:|---:|---:|---:|---:|
-| R1 基准：`LowVol20` | -1.89 | +0.72 | **-0.66** | -6.91% | 5.6 bp |
-| 朴素 10 轮 Agent：`R11` | -1.49 | +0.79 | **-0.10** | -4.36% | 9.2 bp |
-| **Barra-Aware Agent 纯 Alpha 池（R4+R7+B2）** | **+0.49** | **+1.28** | **+0.95** | **-4.07%** | **17.6 bp** |
-
-**关键结论**：把 Barra 风险模型前置进 LLM Agent 的奖励与 Critic 闭环后，全风格中性化后的纯 Alpha 净 Sharpe 从 `-0.66`（基准）→ `-0.10`（朴素 Agent）跃升至 **`+0.95`**（冻结 2024 OOS 达 **`+1.28`**），并且在 2023 年极端困难的纯 Alpha 环境中成功由负转正（`-1.49 → +0.49`）。
+### 4.3 改进后的实证跃升（Full-Barra 6 风格 + 31 行业全中性化，5d 重叠，10bp 扣费）
+- 新挖出零 `ResVol` 暴露微观结构纯 Alpha：`-ind_rank(ts_mean(vwap_dev, 20))`（ResVol `-0.06`，2023 Val **`+1.01`**）、`-ind_rank(ts_mean(vwap_dev - ts_mean(vwap_dev, 30), 30))`（ResVol `+0.05`，2023 Val **`+1.12`**）、`+ind_rank(ts_mean(gap - intraday, 10))`（2023 Val **`+0.79`**，冻结 2024 OOS **`+0.58`**）。
+- **端到端对比**：Full-Barra 中性净 Sharpe 从 **`-0.66`**（R1 基准）→ **`-0.10`**（朴素 10 轮 Agent）跃升至 **`+0.95`**（Barra-Aware 纯 Alpha 池，MDD `-4.07%`，BE `17.6 bp`），最难年份 2023 Val 由 `-1.49` 翻正至 **`+0.49`**，冻结 2024 OOS 达 **`+1.28`**！
 
 ---
 
-## 6. 实盘落地建议与研究边界
-
-1. **分场景双引擎部署**：
-   - **A 股指数增强（允许适度低波/换手偏离，仅控行业+市值中性）**：主配 `Top3 + R4`（Ind+Size Neut 5d 净 Sharpe **`2.19`**，最大回撤 `-4.97%`，盈亏平衡 `44.2 bp`）；
-   - **严格市场/风格中性对冲（Full-Barra 归零）**：主配 `Barra-Agent Pure-Alpha Pool`（`R4` + `R7` + `VWAP/隔夜日内偏离`），全样本净 Sharpe **`0.95`**、2024 OOS **`1.28`**、最大回撤 **`-4.07%`**。
-2. **研究边界与未来方向**：当前回测未计入涨跌停排队无法成交、融券券源成本、冲击成本与印花税；进一步将纯 Alpha 净 Sharpe 推升至 `2.0+` 需引入分钟级高频订单流、两融/北向资金与一致预期基本面数据。
+## 5. 核心洞见与落地建议
+1. **大模型泛化能力决定假设上限**：参数量更大、推理更强的基座模型在复杂算子组合与金融直觉抽象上优势显著；
+2. **Harness 的 Memory 才是 Agent 挖因子的真正护城河**：大模型本身可随时替换，真正沉淀下来并拉开 `-0.10 → +0.95` 代差的，是广义奖励函数、数据库优胜劣汰与回测反馈驱动的代码/特征/Skill 协同进化；
+3. **双引擎配置与数据破局**：指数增强（行业+市值中性）主配 `Top3+R4`（净 Sharpe **`2.19`**）；严格全中性对冲主配 `Barra-Agent 纯 Alpha 池`（全样本 **`0.95`** / 2024 OOS **`1.28`**）；突破纯日频量价天花板需进一步引入高频订单流、基本面、分析师与另类数据。
